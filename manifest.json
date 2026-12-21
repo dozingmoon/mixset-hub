@@ -1,0 +1,19 @@
+{
+  "name": "MixSet Hub — 跨平台電音混音電台主控台",
+  "short_name": "MixSet Hub",
+  "description": "整合 26 個 Trance / Progressive / Techno / House 電台與合輯，支援鎖屏背景播放、離線快取與 Tracklist 曲目表。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090a0f",
+  "theme_color": "#090a0f",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>MixSet Hub — 跨平台電音混音電台主控台</title>
+  <meta name="description" content="整合 26 個 Trance / Progressive / Techno / House 電台與合輯，支援鎖屏背景播放、離線快取與 Tracklist 曲目表。" />
+  <meta name="theme-color" content="#090a0f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MixSet Hub" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icons/icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Sidebar (Desktop) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <img src="./icons/icon.svg" alt="MixSet Hub" class="brand-icon" />
+        <div>
+          <h1>MixSet Hub</h1>
+          <span class="brand-sub">26 電音混音電台主控台</span>
+        </div>
+      </div>
+
+      <nav class="nav-section">
+        <div class="nav-label">收聽模式</div>
+        <button class="nav-btn active" data-view="all">
+          <span>🎧</span> 全部節目 <span class="count" id="count-all">26</span>
+        </button>
+        <button class="nav-btn" data-view="rss">
+          <span>📡</span> 原生背景 / 可離線 <span class="count" id="count-rss">0</span>
+        </button>
+        <button class="nav-btn" data-view="spotify">
+          <span>💚</span> Spotify 優先 <span class="count" id="count-spotify">0</span>
+        </button>
+        <button class="nav-btn" data-view="offline">
+          <span>⬇️</span> 已下載離線 <span class="count" id="count-offline">0</span>
+        </button>
+        <button class="nav-btn" data-view="favorites">
+          <span>★</span> 我的最愛 <span class="count" id="count-fav">0</span>
+        </button>
+      </nav>
+
+      <nav class="nav-section">
+        <div class="nav-label">曲風分類</div>
+        <div id="genre-list"></div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="tool-btn" id="btn-export-opml">📥 匯出 OPML 訂閱檔</button>
+        <button class="tool-btn" id="btn-open-settings">⚙️ 設定與 PWA 安裝</button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-area">
+      <header class="topbar">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="search" id="search-input" placeholder="搜尋節目、DJ、廠牌或曲風 (如 ASOT, Solarstone, Techno)..." />
+        </div>
+        <div class="topbar-actions">
+          <span class="net-badge" id="net-status" title="網路狀態">● 線上</span>
+          <button class="icon-btn mobile-only" id="btn-mobile-settings" title="設定與安裝">⚙️</button>
+        </div>
+      </header>
+
+      <!-- Mobile Filter Bar -->
+      <div class="mobile-filters" id="mobile-filters">
+        <button class="chip active" data-view="all">全部 (26)</button>
+        <button class="chip" data-view="rss">原生 RSS</button>
+        <button class="chip" data-view="spotify">Spotify 優先</button>
+        <button class="chip" data-view="offline">已下載</button>
+        <button class="chip" data-view="favorites">最愛</button>
+      </div>
+      <div class="mobile-genres" id="mobile-genres"></div>
+
+      <!-- Dynamic Content Container -->
+      <section class="content-scroll" id="content-area">
+        <div class="section-header">
+          <div>
+            <h2 id="view-title">全部節目</h2>
+            <p id="view-subtitle">點選節目可開啟原生 RSS 集數列表、離線下載、曲目表或一鍵交棒至 Spotify / SoundCloud。</p>
+          </div>
+        </div>
+
+        <!-- Show Grid -->
+        <div class="shows-grid" id="shows-grid"></div>
+
+        <!-- Offline Episodes View -->
+        <div class="offline-view hidden" id="offline-view">
+          <div class="offline-banner">
+            <div>
+              <strong>離線快取音樂庫</strong>
+              <p id="offline-stats">計算快取空間中...</p>
+            </div>
+            <button class="btn-secondary danger" id="btn-clear-offline">清空全部快取</button>
+          </div>
+          <div class="episode-list" id="offline-list"></div>
+        </div>
+
+        <!-- Show Detail View -->
+        <div class="detail-view hidden" id="detail-view">
+          <button class="back-btn" id="btn-back-grid">← 返回節目列表</button>
+          <div id="detail-header"></div>
+          <div id="detail-links"></div>
+          <div id="detail-embed"></div>
+          <div id="detail-episodes"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Tracklist Slide-Over Drawer -->
+    <aside class="tracklist-drawer hidden" id="tracklist-drawer">
+      <div class="drawer-header">
+        <div>
+          <h3>📑 Tracklist 曲目表</h3>
+          <p id="tl-subtitle" class="muted">選擇集數或貼上曲目表以啟用時間戳跳轉</p>
+        </div>
+        <button class="icon-btn" id="btn-close-tl" aria-label="關閉">✕</button>
+      </div>
+      <div class="drawer-body">
+        <div class="tl-quick-links" id="tl-quick-links"></div>
+
+        <div class="tl-block">
+          <div class="tl-block-title">從節目簡介解析 / 互動時間戳</div>
+          <div class="tl-parsed" id="tl-parsed">尚無播放中的集數或未偵測到曲目表。</div>
+        </div>
+
+        <div class="tl-block">
+          <div class="tl-block-title">
+            <span>個人曲目筆記（貼上含時間如 12:34 自動變跳轉按鈕）</span>
+          </div>
+          <textarea id="tl-custom-input" rows="6" placeholder="例如：&#10;00:00 Solarstone - Seven Cities&#10;05:42 Ferry Corsten - Punk&#10;貼上後按儲存即可點擊時間跳轉！"></textarea>
+          <div class="tl-actions">
+            <button class="btn-primary" id="btn-save-tl">儲存並解析時間戳</button>
+            <button class="btn-secondary" id="btn-clear-tl">清除</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Persistent Bottom Audio Player -->
+  <footer class="player-bar" id="player-bar">
+    <audio id="audio-el" preload="metadata"></audio>
+    <div class="player-left">
+      <div class="player-art" id="player-art">🎧</div>
+      <div class="player-meta">
+        <div class="player-title" id="player-title">尚未播放音訊</div>
+        <div class="player-show" id="player-show">選擇支援 RSS 的節目即可鎖屏背景播放</div>
+      </div>
+    </div>
+
+    <div class="player-center">
+      <div class="player-controls">
+        <button class="ctrl-btn" id="btn-back-15" title="倒退 15 秒">-15s</button>
+        <button class="ctrl-btn play-main" id="btn-play-pause" title="播放 / 暫停">▶</button>
+        <button class="ctrl-btn" id="btn-fwd-30" title="快進 30 秒">+30s</button>
+      </div>
+      <div class="progress-row">
+        <span class="mono" id="time-current">00:00</span>
+        <input type="range" id="seek-bar" min="0" max="100" value="0" step="0.1" />
+        <span class="mono" id="time-duration">00:00</span>
+      </div>
+    </div>
+
+    <div class="player-right">
+      <button class="pill-btn" id="btn-speed" title="播放速度">1.0x</button>
+      <button class="pill-btn" id="btn-sleep" title="睡眠定時器">💤 關</button>
+      <button class="pill-btn accent" id="btn-open-tl" title="開啟曲目表">📑 曲目表</button>
+    </div>
+  </footer>
+
+  <!-- Settings & PWA Install Modal -->
+  <div class="modal-backdrop hidden" id="settings-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>⚙️ 設定與跨平台安裝教學</h3>
+        <button class="icon-btn" id="btn-close-settings">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="setting-group">
+          <label for="cors-proxy-input">自訂 CORS Proxy 前綴（選填）</label>
+          <input type="url" id="cors-proxy-input" placeholder="例如 https://your-worker.workers.dev/?url=" />
+          <small class="muted">預設已內建多重公開備援（直連 → rss2json → allorigins）。若想最穩定快速，可填入自架免費 Cloudflare Worker 網址。</small>
+          <div class="setting-row">
+            <button class="btn-primary" id="btn-save-proxy">儲存 Proxy</button>
+            <button class="btn-secondary" id="btn-clear-rss-cache">清除 RSS 列表快取</button>
+            <button class="btn-secondary" id="btn-modal-opml">📥 匯出 OPML</button>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <h4>📱 如何安裝到四個平台（像原生 App 一樣使用）</h4>
+          <ul class="install-list">
+            <li><strong>iOS (Safari)</strong>：開啟部署後的網址 → 點底部「分享」圖示 → 選擇「加入主畫面」。RSS 集數支援鎖屏控制與背景播放。</li>
+            <li><strong>Android (Chrome)</strong>：開啟網址 → 右上角選單 → 「安裝應用程式」或「加到主畫面」。</li>
+            <li><strong>Windows / macOS (Chrome / Edge / Safari)</strong>：網址列右側點擊「安裝應用程式」（macOS Safari 為「檔案 → 加入 Dock」）。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast hidden" id="toast"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
