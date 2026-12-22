@@ -183,17 +183,17 @@ export const SHOWS = [
     frequency: '每週',
     duration: '2 小時',
     mode: 'spotify',
-    description: '全球最具指標性的 Trance 旗艦電台。以 Spotify 官方完整歌單（A State Of Trance Episodes Archives）為主，免費完整版亦可透過 YouTube / SoundCloud 收聽。',
+    description: '全球最具指標性的 Trance 旗艦電台（Armin van Buuren ASOT Radio 官方 Spotify 全部專輯）。',
     rss: null,
-    artwork: 'https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/42/6a/1a/426a1a48-9057-2b76-f327-d36ed34519f9/mza_10931692783653082368.jpg/600x600bb.jpg',
+    artwork: 'https://image-cdn-ak.spotifycdn.com/image/ab676161000051741a2fd2e95aa1388e393214d1',
     links: {
-      spotify: 'https://open.spotify.com/playlist/0WzlYVUy2TguePbN0s1u3u',
+      spotify: 'https://open.spotify.com/artist/25mFVpuABa9GkGcj9eOPce/discography/album',
       soundcloud: 'https://soundcloud.com/astateoftrance',
       youtube: 'https://www.youtube.com/astateoftrance'
     },
     embed: {
       type: 'spotify',
-      url: 'https://open.spotify.com/embed/playlist/0WzlYVUy2TguePbN0s1u3u?utm_source=generator'
+      url: 'https://open.spotify.com/embed/artist/25mFVpuABa9GkGcj9eOPce?utm_source=generator'
     },
     tracklistQuery: 'Armin van Buuren A State Of Trance'
   },

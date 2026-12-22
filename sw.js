@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'mixset-shell-v3';
+const SHELL_CACHE = 'mixset-shell-v4';
 const AUDIO_CACHE = 'mixset-audio-v1';
 
 const SHELL_ASSETS = [
