@@ -310,13 +310,16 @@ function renderShowDetail(showId) {
   const embedContainer = document.getElementById('detail-embed');
   if (show.embed) {
     const height = show.embed.type === 'spotify' ? 352 : 315;
+    const autoOpen = show.mode === 'spotify';
     embedContainer.innerHTML = `
       <div class="embed-box">
         <div class="embed-head">
-          <strong>嵌入播放器（${show.embed.type === 'spotify' ? 'Spotify' : 'YouTube'}）</strong>
-          <button class="btn-secondary" id="btn-toggle-embed">展開</button>
+          <strong>${show.embed.type === 'spotify' ? 'Spotify 播放清單' : 'YouTube 播放器'}</strong>
+          <button class="btn-secondary" id="btn-toggle-embed">${autoOpen ? '收合' : '展開'}</button>
         </div>
-        <div class="embed-frame-wrap hidden" id="embed-frame-wrap"></div>
+        <div class="embed-frame-wrap ${autoOpen ? '' : 'hidden'}" id="embed-frame-wrap">
+          ${autoOpen ? `<iframe src="${show.embed.url}" height="${height}" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>` : ''}
+        </div>
       </div>
     `;
     document.getElementById('btn-toggle-embed').onclick = (e) => {

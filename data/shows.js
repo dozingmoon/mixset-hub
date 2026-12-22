@@ -113,7 +113,7 @@ export const SHOWS = [
     },
     embed: {
       type: 'spotify',
-      url: 'https://open.spotify.com/embed/playlist/7yDJ2oF8qurtSD6Y1sXLvz?utm_source=generator&theme=0'
+      url: 'https://open.spotify.com/embed/playlist/7yDJ2oF8qurtSD6Y1sXLvz?utm_source=generator'
     },
     tracklistQuery: 'Cosmic Gate Wake Your Mind Radio'
   },
@@ -183,8 +183,8 @@ export const SHOWS = [
     frequency: '每週',
     duration: '2 小時',
     mode: 'spotify',
-    description: '全球最具指標性的 Trance 旗艦電台。建議手機端用你的 Spotify Premium 收聽官方分軌歌單（可離線＋鎖屏），免費完整版在 YouTube / SoundCloud。',
-    rss: 'https://anchor.fm/s/4a00d814/podcast/rss',
+    description: '全球最具指標性的 Trance 旗艦電台。以 Spotify 官方完整歌單（A State Of Trance Episodes Archives）為主，免費完整版亦可透過 YouTube / SoundCloud 收聽。',
+    rss: null,
     artwork: 'https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/42/6a/1a/426a1a48-9057-2b76-f327-d36ed34519f9/mza_10931692783653082368.jpg/600x600bb.jpg',
     links: {
       spotify: 'https://open.spotify.com/playlist/0WzlYVUy2TguePbN0s1u3u',
@@ -193,7 +193,7 @@ export const SHOWS = [
     },
     embed: {
       type: 'spotify',
-      url: 'https://open.spotify.com/embed/playlist/0WzlYVUy2TguePbN0s1u3u?utm_source=generator&theme=0'
+      url: 'https://open.spotify.com/embed/playlist/0WzlYVUy2TguePbN0s1u3u?utm_source=generator'
     },
     tracklistQuery: 'Armin van Buuren A State Of Trance'
   },
@@ -218,7 +218,7 @@ export const SHOWS = [
     },
     embed: {
       type: 'spotify',
-      url: 'https://open.spotify.com/embed/artist/7HXnQUEKHiWvUqSIR9ydOC?utm_source=generator&theme=0'
+      url: 'https://open.spotify.com/embed/artist/7HXnQUEKHiWvUqSIR9ydOC?utm_source=generator'
     },
     tracklistQuery: 'Above Beyond Group Therapy'
   },
@@ -241,7 +241,7 @@ export const SHOWS = [
     },
     embed: {
       type: 'spotify',
-      url: 'https://open.spotify.com/embed/playlist/57DYs1UhA67BwxrcQIxikW?utm_source=generator&theme=0'
+      url: 'https://open.spotify.com/embed/playlist/57DYs1UhA67BwxrcQIxikW?utm_source=generator'
     },
     tracklistQuery: 'Aly Fila Future Sound Of Egypt'
   },
@@ -384,7 +384,7 @@ export const SHOWS = [
     },
     embed: {
       type: 'spotify',
-      url: 'https://open.spotify.com/embed/show/6a4NpjdSQyDu737Q8nXTde?utm_source=generator&theme=0'
+      url: 'https://open.spotify.com/embed/show/6a4NpjdSQyDu737Q8nXTde?utm_source=generator'
     },
     tracklistQuery: 'Decades of Dance UK'
   },
@@ -501,7 +501,7 @@ export const SHOWS = [
     },
     embed: {
       type: 'spotify',
-      url: 'https://open.spotify.com/embed/album/5X7cMoyNzuEUG2A4sjJUUd?utm_source=generator&theme=0'
+      url: 'https://open.spotify.com/embed/album/5X7cMoyNzuEUG2A4sjJUUd?utm_source=generator'
     },
     tracklistQuery: 'Nothing But Peak Time Tech House'
   },
