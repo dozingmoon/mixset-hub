@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'mixset-shell-v1';
+const SHELL_CACHE = 'mixset-shell-v2';
 const AUDIO_CACHE = 'mixset-audio-v1';
 
 const SHELL_ASSETS = [
@@ -37,13 +37,11 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // Serve cached offline audio if present in AUDIO_CACHE
   event.respondWith(
     caches.open(AUDIO_CACHE).then(async (audioCache) => {
       const cachedAudio = await audioCache.match(req.url);
       if (cachedAudio) return cachedAudio;
 
-      // App shell: network-first with cache fallback for same-origin
       if (url.origin === self.location.origin) {
         try {
           const fresh = await fetch(req);

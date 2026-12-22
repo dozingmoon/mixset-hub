@@ -8,6 +8,23 @@ const LS_RESUME = 'mixset_resume_v1';
 const LS_CUSTOM_TL = 'mixset_custom_tl_v1';
 const LS_PROXY = 'mixset_cors_proxy_v1';
 
+// Crisp monochrome inline SVG icons
+const ICONS = {
+  play: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>',
+  pause: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>',
+  star: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>',
+  starFill: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>'
+};
+
+const GENRE_SHORT = {
+  all: '全部',
+  melodic: 'Melodic / Prog',
+  trance: 'Trance',
+  dark: 'Dark / Techno',
+  house: 'UK / Tech House',
+  archive: 'Classic Archive'
+};
+
 // State
 const state = {
   view: 'all',
@@ -18,7 +35,7 @@ const state = {
   offlineMeta: JSON.parse(localStorage.getItem(LS_OFFLINE_META) || '{}'),
   resumeMap: JSON.parse(localStorage.getItem(LS_RESUME) || '{}'),
   customTracklists: JSON.parse(localStorage.getItem(LS_CUSTOM_TL) || '{}'),
-  currentTrack: null, // { id, title, showId, showName, audioUrl, artwork, description }
+  currentTrack: null,
   speedIndex: 0,
   speeds: [1.0, 1.25, 1.5, 0.8],
   sleepTimerId: null,
@@ -27,22 +44,21 @@ const state = {
 
 // DOM Elements
 const audioEl = document.getElementById('audio-el');
+const showsListWrap = document.getElementById('shows-list-wrap');
 const showsGrid = document.getElementById('shows-grid');
 const detailView = document.getElementById('detail-view');
 const offlineView = document.getElementById('offline-view');
 const viewTitle = document.getElementById('view-title');
-const viewSubtitle = document.getElementById('view-subtitle');
+const viewCount = document.getElementById('view-count');
 const searchInput = document.getElementById('search-input');
 const tlDrawer = document.getElementById('tracklist-drawer');
 
-// Register Service Worker
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   });
 }
 
-// Init
 function init() {
   renderGenres();
   updateCounts();
@@ -57,13 +73,13 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.remove('hidden');
   clearTimeout(el._t);
-  el._t = setTimeout(() => el.classList.add('hidden'), 3200);
+  el._t = setTimeout(() => el.classList.add('hidden'), 2600);
 }
 
 function updateNetworkStatus() {
   const badge = document.getElementById('net-status');
   const online = navigator.onLine;
-  badge.textContent = online ? '● 線上' : '● 離線模式';
+  badge.textContent = online ? '線上' : '離線';
   badge.classList.toggle('offline', !online);
 }
 
@@ -82,17 +98,20 @@ function renderGenres() {
   mobileList.innerHTML = '';
 
   GENRES.forEach((g) => {
+    const label = GENRE_SHORT[g.id] || g.label;
+    const count = g.id === 'all' ? SHOWS.length : SHOWS.filter((s) => s.genre === g.id).length;
+
     const btn = document.createElement('button');
     btn.className = `nav-btn ${state.genre === g.id ? 'active' : ''}`;
     btn.dataset.genre = g.id;
-    btn.innerHTML = `<span class="genre-dot" style="background:${g.color}"></span> ${g.label}`;
+    btn.innerHTML = `<span>${escapeHtml(label)}</span><span class="count">${count}</span>`;
     btn.onclick = () => selectGenre(g.id);
     desktopList.appendChild(btn);
 
     const chip = document.createElement('button');
     chip.className = `chip ${state.genre === g.id ? 'active' : ''}`;
     chip.dataset.genre = g.id;
-    chip.textContent = g.label;
+    chip.textContent = label;
     chip.onclick = () => selectGenre(g.id);
     mobileList.appendChild(chip);
   });
@@ -125,18 +144,18 @@ function getFilteredShows() {
     if (state.view === 'favorites' && !state.favorites.has(s.id)) return false;
     if (state.genre !== 'all' && s.genre !== state.genre) return false;
     if (q) {
-      const hay = `${s.name} ${s.host} ${s.description} ${s.genre}`.toLowerCase();
+      const hay = `${s.name} ${s.host} ${s.genre}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
   });
 }
 
-function modeBadge(show) {
-  if (show.mode === 'rss') return '<span class="badge badge-rss">📡 原生 RSS (背景+離線)</span>';
-  if (show.mode === 'hybrid') return '<span class="badge badge-hybrid">⚡ RSS + Spotify 雙源</span>';
-  if (show.mode === 'spotify') return '<span class="badge badge-spotify">💚 Spotify 優先</span>';
-  return '<span class="badge badge-external">🌐 SoundCloud / YouTube</span>';
+function sourceTag(show) {
+  if (show.mode === 'rss') return '<span class="tag tag-rss">RSS</span>';
+  if (show.mode === 'hybrid') return '<span class="tag tag-hybrid">RSS + Spotify</span>';
+  if (show.mode === 'spotify') return '<span class="tag tag-spotify">Spotify</span>';
+  return '<span class="tag tag-external">SC / YT</span>';
 }
 
 function artHtml(show, cls = 'show-art') {
@@ -149,7 +168,7 @@ function artHtml(show, cls = 'show-art') {
 
 function renderMain() {
   if (state.selectedShowId) {
-    showsGrid.classList.add('hidden');
+    showsListWrap.classList.add('hidden');
     offlineView.classList.add('hidden');
     detailView.classList.remove('hidden');
     document.querySelector('.section-header').classList.add('hidden');
@@ -161,57 +180,61 @@ function renderMain() {
   document.querySelector('.section-header').classList.remove('hidden');
 
   if (state.view === 'offline') {
-    showsGrid.classList.add('hidden');
+    showsListWrap.classList.add('hidden');
     offlineView.classList.remove('hidden');
-    viewTitle.textContent = '⬇️ 已下載離線音訊';
-    viewSubtitle.textContent = '以下集數已存入本機快取，無網路時也可直接鎖屏背景播放。';
+    viewTitle.textContent = '已下載';
+    viewCount.textContent = Object.keys(state.offlineMeta).length;
     renderOfflineList();
     return;
   }
 
   offlineView.classList.add('hidden');
-  showsGrid.classList.remove('hidden');
+  showsListWrap.classList.remove('hidden');
 
   const titles = {
-    all: '全部節目',
-    rss: '原生 RSS 節目（支援背景播放與離線快取）',
-    spotify: 'Spotify 優先（官方分軌歌單 / 商業合輯）',
-    favorites: '我的最愛'
+    all: '全部',
+    rss: 'RSS 直連',
+    spotify: 'Spotify',
+    favorites: '收藏'
   };
-  viewTitle.textContent = titles[state.view] || '全部節目';
+  viewTitle.textContent = state.genre !== 'all' ? (GENRE_SHORT[state.genre] || '全部') : (titles[state.view] || '全部');
+
   const list = getFilteredShows();
-  viewSubtitle.textContent = `共顯示 ${list.length} 個節目。點擊卡片展開最新集數、離線下載與曲目表。`;
+  viewCount.textContent = list.length;
 
   if (!list.length) {
-    showsGrid.innerHTML = `<div class="muted" style="padding:24px 0;">沒有符合條件的節目，試試清除搜尋關鍵字或切換分類。</div>`;
+    showsGrid.innerHTML = `<div class="muted" style="padding:20px 8px;">無符合項目</div>`;
     return;
   }
 
-  showsGrid.innerHTML = list.map((s) => `
-    <article class="show-card" data-show-id="${s.id}">
-      <button class="fav-btn ${state.favorites.has(s.id) ? 'active' : ''}" data-fav-id="${s.id}" title="加入最愛">
-        ${state.favorites.has(s.id) ? '★' : '☆'}
-      </button>
-      <div class="card-top">
+  showsGrid.innerHTML = list.map((s, idx) => `
+    <div class="show-row" data-show-id="${s.id}">
+      <div class="col-idx">${idx + 1}</div>
+      <div class="row-main">
         ${artHtml(s, 'show-art')}
-        <div class="card-info">
-          <div class="card-title">${escapeHtml(s.name)}</div>
-          <div class="card-host">${escapeHtml(s.host)}</div>
-          <div class="card-badges">
-            ${modeBadge(s)}
-            <span class="badge badge-meta">${escapeHtml(s.frequency)}</span>
+        <div class="row-text">
+          <div class="row-title">${escapeHtml(s.name)}</div>
+          <div class="row-host">${escapeHtml(s.host)}</div>
+          <div class="row-mobile-meta">
+            ${sourceTag(s)}
+            <span class="muted">${escapeHtml(s.frequency)}</span>
           </div>
         </div>
       </div>
-      <div class="card-desc">${escapeHtml(s.description)}</div>
-    </article>
+      <div class="col-source">${sourceTag(s)}</div>
+      <div class="col-freq">${escapeHtml(s.frequency)}</div>
+      <button class="fav-btn ${state.favorites.has(s.id) ? 'active' : ''}" data-fav-id="${s.id}" aria-label="收藏">
+        ${state.favorites.has(s.id) ? ICONS.starFill : ICONS.star}
+      </button>
+    </div>
   `).join('');
 
-  showsGrid.querySelectorAll('.show-card').forEach((card) => {
-    card.addEventListener('click', (e) => {
+  showsGrid.querySelectorAll('.show-row').forEach((row) => {
+    row.addEventListener('click', (e) => {
       if (e.target.closest('.fav-btn')) return;
-      state.selectedShowId = card.dataset.showId;
+      state.selectedShowId = row.dataset.showId;
       renderMain();
+      document.getElementById('content-area').scrollTop = 0;
     });
   });
 
@@ -241,59 +264,57 @@ function renderShowDetail(showId) {
       ${artHtml(show, 'detail-art')}
       <div class="detail-meta">
         <h2>${escapeHtml(show.name)}</h2>
-        <div class="muted">${escapeHtml(show.host)} · ${escapeHtml(show.frequency)} · ${escapeHtml(show.duration)}</div>
-        <div class="card-badges" style="margin-top:8px;">${modeBadge(show)}</div>
-        <p>${escapeHtml(show.description)}</p>
+        <div class="detail-sub">
+          <span>${escapeHtml(show.host)}</span>
+          <span>${escapeHtml(show.frequency)}</span>
+          <span>${escapeHtml(show.duration)}</span>
+          ${sourceTag(show)}
+        </div>
       </div>
     </div>
   `;
 
-  // Links bar
   const links = [];
   if (show.links.spotify) {
-    links.push(`<a class="ext-link spotify" href="${show.links.spotify}" target="_blank" rel="noopener">💚 在 Spotify 開啟（推薦手機離線）</a>`);
+    links.push(`<a class="ext-link spotify" href="${show.links.spotify}" target="_blank" rel="noopener">Spotify</a>`);
   }
   if (show.links.soundcloud) {
-    links.push(`<a class="ext-link soundcloud" href="${show.links.soundcloud}" target="_blank" rel="noopener">☁️ SoundCloud</a>`);
+    links.push(`<a class="ext-link soundcloud" href="${show.links.soundcloud}" target="_blank" rel="noopener">SoundCloud</a>`);
   }
   if (show.links.youtube) {
-    links.push(`<a class="ext-link youtube" href="${show.links.youtube}" target="_blank" rel="noopener">▶️ YouTube</a>`);
+    links.push(`<a class="ext-link youtube" href="${show.links.youtube}" target="_blank" rel="noopener">YouTube</a>`);
   }
   if (show.links.youtubeArchive) {
-    links.push(`<a class="ext-link youtube" href="${show.links.youtubeArchive}" target="_blank" rel="noopener">📼 YouTube 完整存檔</a>`);
+    links.push(`<a class="ext-link youtube" href="${show.links.youtubeArchive}" target="_blank" rel="noopener">YouTube 存檔</a>`);
   }
   if (show.links.mixcloud) {
-    links.push(`<a class="ext-link" href="${show.links.mixcloud}" target="_blank" rel="noopener">🎛️ Mixcloud</a>`);
+    links.push(`<a class="ext-link" href="${show.links.mixcloud}" target="_blank" rel="noopener">Mixcloud</a>`);
   }
   if (show.links.liveRadio) {
-    links.push(`<a class="ext-link" href="${show.links.liveRadio}" target="_blank" rel="noopener">📻 BBC Radio 1 直播</a>`);
+    links.push(`<a class="ext-link" href="${show.links.liveRadio}" target="_blank" rel="noopener">Radio 1 直播</a>`);
   }
   if (show.links.applePodcasts) {
-    links.push(`<a class="ext-link" href="${show.links.applePodcasts}" target="_blank" rel="noopener">🎙️ Apple Podcasts</a>`);
+    links.push(`<a class="ext-link" href="${show.links.applePodcasts}" target="_blank" rel="noopener">Apple Podcasts</a>`);
   }
   if (show.links.website) {
-    links.push(`<a class="ext-link" href="${show.links.website}" target="_blank" rel="noopener">🌐 官方來源</a>`);
+    links.push(`<a class="ext-link" href="${show.links.website}" target="_blank" rel="noopener">官網</a>`);
   }
 
   const tl1001 = `https://www.1001tracklists.com/search/result.php?main_search=${encodeURIComponent(show.tracklistQuery)}`;
   const mixesdb = `https://www.mixesdb.com/w/index.php?search=${encodeURIComponent(show.tracklistQuery)}`;
-  links.push(`<a class="ext-link tl" href="${tl1001}" target="_blank" rel="noopener">📑 1001Tracklists</a>`);
-  links.push(`<a class="ext-link tl" href="${mixesdb}" target="_blank" rel="noopener">📚 MixesDB</a>`);
+  links.push(`<a class="ext-link tl" href="${tl1001}" target="_blank" rel="noopener">1001TL</a>`);
+  links.push(`<a class="ext-link tl" href="${mixesdb}" target="_blank" rel="noopener">MixesDB</a>`);
 
   document.getElementById('detail-links').innerHTML = `<div class="links-bar">${links.join('')}</div>`;
 
-  // Embed Box (Desktop preview)
   const embedContainer = document.getElementById('detail-embed');
   if (show.embed) {
     const height = show.embed.type === 'spotify' ? 352 : 315;
     embedContainer.innerHTML = `
       <div class="embed-box">
         <div class="embed-head">
-          <div>
-            <strong>🖥️ 頁內嵌入播放器（${show.embed.type === 'spotify' ? 'Spotify' : 'YouTube'}）</strong>
-            <div class="muted">桌機可直接試聽；iOS/Android 若需鎖屏背景播放或離線下載，建議點擊上方 Spotify 按鈕開啟。</div>
-          </div>
-          <button class="btn-secondary" id="btn-toggle-embed">展開播放器</button>
+          <strong>嵌入播放器（${show.embed.type === 'spotify' ? 'Spotify' : 'YouTube'}）</strong>
+          <button class="btn-secondary" id="btn-toggle-embed">展開</button>
         </div>
         <div class="embed-frame-wrap hidden" id="embed-frame-wrap"></div>
       </div>
@@ -303,40 +324,32 @@ function renderShowDetail(showId) {
       if (wrap.classList.contains('hidden')) {
         wrap.innerHTML = `<iframe src="${show.embed.url}" height="${height}" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
         wrap.classList.remove('hidden');
-        e.target.textContent = '收合播放器';
+        e.target.textContent = '收合';
       } else {
         wrap.innerHTML = '';
         wrap.classList.add('hidden');
-        e.target.textContent = '展開播放器';
+        e.target.textContent = '展開';
       }
     };
   } else {
     embedContainer.innerHTML = '';
   }
 
-  // RSS Episodes Section
   const epContainer = document.getElementById('detail-episodes');
   if (show.rss) {
     epContainer.innerHTML = `
       <div class="episodes-head">
-        <h3>📡 原生音訊集數（支援鎖屏背景播放＋離線快取）</h3>
-        <button class="btn-secondary" id="btn-refresh-rss">🔄 重新整理</button>
+        <h3>RSS 集數</h3>
+        <button class="mini-btn" id="btn-refresh-rss">重新整理</button>
       </div>
       <div class="episode-list" id="rss-ep-list">
-        <div class="muted">正在載入最新集數...</div>
+        <div class="muted" style="padding:14px 4px;">載入中...</div>
       </div>
     `;
     document.getElementById('btn-refresh-rss').onclick = () => loadShowEpisodes(show, true);
     loadShowEpisodes(show, false);
   } else {
-    epContainer.innerHTML = `
-      <div class="embed-box">
-        <strong>ℹ️ 此節目目前無公開完整 RSS MP3 來源</strong>
-        <p class="muted" style="margin-top:6px;">
-          因版權限制，此節目主要發行於 Spotify、SoundCloud、Mixcloud 或 YouTube。請直接使用上方平台按鈕開啟收聽，並搭配 1001Tracklists / MixesDB 查閱曲目表。
-        </p>
-      </div>
-    `;
+    epContainer.innerHTML = `<div class="muted" style="padding:8px 0;">無公開 RSS，請由上方平台開啟。</div>`;
   }
 }
 
@@ -355,9 +368,7 @@ async function fetchRssEpisodes(show, forceRefresh = false) {
   if (customProxy) {
     strategies.push(async () => parseRssXml(await fetchText(customProxy + encodeURIComponent(show.rss))));
   }
-  // 1. Direct fetch (works when feed has CORS)
   strategies.push(async () => parseRssXml(await fetchText(show.rss)));
-  // 2. rss2json public API
   strategies.push(async () => {
     const r = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(show.rss)}`);
     if (!r.ok) throw new Error('rss2json fail');
@@ -374,7 +385,6 @@ async function fetchRssEpisodes(show, forceRefresh = false) {
         description: stripHtml(it.description || it.content || '')
       }));
   });
-  // 3. allorigins raw proxy
   strategies.push(async () => parseRssXml(await fetchText(`https://api.allorigins.win/raw?url=${encodeURIComponent(show.rss)}`)));
 
   let items = null;
@@ -386,13 +396,13 @@ async function fetchRssEpisodes(show, forceRefresh = false) {
         break;
       }
     } catch {
-      // try next strategy
+      // try next
     }
   }
 
   if (!items) {
     if (cached && cached.items) return cached.items;
-    throw new Error('無法讀取 RSS（可能受 CORS 或網路限制）');
+    throw new Error('RSS 載入失敗');
   }
 
   if (show.rssFilter) {
@@ -405,9 +415,7 @@ async function fetchRssEpisodes(show, forceRefresh = false) {
   cacheAll[show.id] = { ts: Date.now(), items };
   try {
     localStorage.setItem(LS_RSS_CACHE, JSON.stringify(cacheAll));
-  } catch {
-    // storage quota fallback
-  }
+  } catch {}
   return items;
 }
 
@@ -445,26 +453,19 @@ function parseRssXml(xmlText) {
 async function loadShowEpisodes(show, forceRefresh) {
   const listEl = document.getElementById('rss-ep-list');
   if (!listEl) return;
-  listEl.innerHTML = `<div class="muted">正在讀取最新 RSS 集數...</div>`;
+  listEl.innerHTML = `<div class="muted" style="padding:14px 4px;">載入中...</div>`;
 
   try {
     const episodes = await fetchRssEpisodes(show, forceRefresh);
-    renderEpisodeCards(listEl, episodes, show);
+    renderEpisodeRows(listEl, episodes, show);
   } catch (err) {
-    listEl.innerHTML = `
-      <div class="embed-box">
-        <strong>⚠️ 暫時無法直接抓取此 RSS Feed</strong>
-        <p class="muted" style="margin-top:6px;">
-          原因：${escapeHtml(err.message)}。你可以點上方 Spotify / SoundCloud / Apple Podcasts 收聽，或在右上角「⚙️ 設定」填入自訂 CORS Proxy。
-        </p>
-      </div>
-    `;
+    listEl.innerHTML = `<div class="muted" style="padding:14px 4px;">${escapeHtml(err.message)}，請改用上方外部連結或在設定加入 CORS Proxy。</div>`;
   }
 }
 
-function renderEpisodeCards(container, episodes, show) {
+function renderEpisodeRows(container, episodes, show) {
   if (!episodes.length) {
-    container.innerHTML = `<div class="muted">目前沒有可播放的集數。</div>`;
+    container.innerHTML = `<div class="muted" style="padding:14px 4px;">無集數</div>`;
     return;
   }
 
@@ -475,32 +476,31 @@ function renderEpisodeCards(container, episodes, show) {
     const dateStr = formatDate(ep.date);
 
     return `
-      <div class="ep-card ${isPlaying ? 'playing' : ''}" data-idx="${idx}">
-        <button class="ep-play-btn" data-action="play" title="播放">
-          ${isPlaying && !audioEl.paused ? '⏸' : '▶'}
+      <div class="ep-row ${isPlaying ? 'playing' : ''}" data-idx="${idx}">
+        <button class="ep-play-btn" data-action="play" aria-label="播放">
+          ${isPlaying && !audioEl.paused ? ICONS.pause : ICONS.play}
         </button>
         <div class="ep-info">
           <div class="ep-title">${escapeHtml(ep.title)}</div>
           <div class="ep-sub">
-            ${dateStr ? `<span>📅 ${dateStr}</span>` : ''}
-            ${ep.duration ? `<span>⏱ ${escapeHtml(String(ep.duration))}</span>` : ''}
-            ${savedPos > 15 ? `<span>🔖 上次聽到 ${formatTime(savedPos)}</span>` : ''}
-            ${isCached ? `<span style="color:#34d399;">✓ 已離線快取</span>` : ''}
+            ${dateStr ? `<span>${dateStr}</span>` : ''}
+            ${ep.duration ? `<span>${escapeHtml(String(ep.duration))}</span>` : ''}
+            ${savedPos > 15 ? `<span>續播 ${formatTime(savedPos)}</span>` : ''}
           </div>
         </div>
         <div class="ep-actions">
-          <button class="mini-btn" data-action="tl" title="曲目表">📑 曲目表</button>
+          <button class="mini-btn" data-action="tl">曲目表</button>
           <button class="mini-btn ${isCached ? 'cached' : ''}" data-action="download">
-            ${isCached ? '✓ 已下載' : '⬇️ 離線'}
+            ${isCached ? '已存' : '下載'}
           </button>
         </div>
       </div>
     `;
   }).join('');
 
-  container.querySelectorAll('.ep-card').forEach((card) => {
-    const ep = episodes[Number(card.dataset.idx)];
-    card.querySelector('[data-action="play"]').onclick = () => {
+  container.querySelectorAll('.ep-row').forEach((row) => {
+    const ep = episodes[Number(row.dataset.idx)];
+    row.querySelector('[data-action="play"]').onclick = () => {
       playTrack({
         id: ep.id,
         title: ep.title,
@@ -511,8 +511,9 @@ function renderEpisodeCards(container, episodes, show) {
         description: ep.description,
         tracklistQuery: `${show.tracklistQuery} ${ep.title}`
       });
+      renderEpisodeRows(container, episodes, show);
     };
-    card.querySelector('[data-action="tl"]').onclick = () => {
+    row.querySelector('[data-action="tl"]').onclick = () => {
       openTracklistFor({
         id: ep.id,
         title: ep.title,
@@ -523,14 +524,14 @@ function renderEpisodeCards(container, episodes, show) {
         tracklistQuery: `${show.tracklistQuery} ${ep.title}`
       });
     };
-    card.querySelector('[data-action="download"]').onclick = async (e) => {
+    row.querySelector('[data-action="download"]').onclick = async (e) => {
       const btn = e.currentTarget;
       if (state.offlineMeta[ep.audioUrl]) {
         await removeOfflineEpisode(ep.audioUrl);
-        renderEpisodeCards(container, episodes, show);
+        renderEpisodeRows(container, episodes, show);
       } else {
         await downloadEpisodeOffline(ep, show, btn);
-        renderEpisodeCards(container, episodes, show);
+        renderEpisodeRows(container, episodes, show);
       }
     };
   });
@@ -539,10 +540,10 @@ function renderEpisodeCards(container, episodes, show) {
 // ===== OFFLINE CACHE MANAGER =====
 async function downloadEpisodeOffline(ep, show, btn) {
   if (!('caches' in window)) {
-    showToast('此瀏覽器不支援 Cache API 離線快取');
+    showToast('不支援離線快取');
     return;
   }
-  btn.textContent = '⏳ 下載中...';
+  btn.textContent = '下載中';
   btn.disabled = true;
 
   const customProxy = (localStorage.getItem(LS_PROXY) || '').trim();
@@ -558,15 +559,11 @@ async function downloadEpisodeOffline(ep, show, btn) {
           response = res;
           break;
         }
-      } catch {
-        // try fallback
-      }
+      } catch {}
     }
 
     if (!response) {
-      // Fallback: opaque response (no-cors) still works for <audio> playback in many browsers!
-      const noCorsRes = await fetch(ep.audioUrl, { mode: 'no-cors' });
-      response = noCorsRes;
+      response = await fetch(ep.audioUrl, { mode: 'no-cors' });
     }
 
     const cache = await caches.open(AUDIO_CACHE);
@@ -585,9 +582,9 @@ async function downloadEpisodeOffline(ep, show, btn) {
     };
     localStorage.setItem(LS_OFFLINE_META, JSON.stringify(state.offlineMeta));
     updateCounts();
-    showToast(`已下載離線：${ep.title}`);
-  } catch (err) {
-    showToast('下載失敗（來源未開放跨域或網路中斷）');
+    showToast('已下載');
+  } catch {
+    showToast('下載失敗');
   } finally {
     btn.disabled = false;
   }
@@ -601,7 +598,7 @@ async function removeOfflineEpisode(audioUrl) {
   delete state.offlineMeta[audioUrl];
   localStorage.setItem(LS_OFFLINE_META, JSON.stringify(state.offlineMeta));
   updateCounts();
-  showToast('已移除離線快取');
+  showToast('已刪除快取');
 }
 
 async function renderOfflineList() {
@@ -612,35 +609,35 @@ async function renderOfflineList() {
   if (navigator.storage && navigator.storage.estimate) {
     const est = await navigator.storage.estimate();
     const usedMB = ((est.usage || 0) / (1024 * 1024)).toFixed(1);
-    statsEl.textContent = `已快取 ${items.length} 集 · 預估佔用空間約 ${usedMB} MB`;
+    statsEl.textContent = `${items.length} 集 · ${usedMB} MB`;
   } else {
-    statsEl.textContent = `已快取 ${items.length} 集`;
+    statsEl.textContent = `${items.length} 集`;
   }
 
   if (!items.length) {
-    listEl.innerHTML = `<div class="muted" style="padding:12px 0;">尚無已下載集數。進入任一 RSS 節目並點擊「⬇️ 離線」即可快取。</div>`;
+    listEl.innerHTML = `<div class="muted" style="padding:14px 4px;">無已下載集數</div>`;
     return;
   }
 
   listEl.innerHTML = items.map((ep, i) => `
-    <div class="ep-card" data-oi="${i}">
-      <button class="ep-play-btn" data-action="play">▶</button>
+    <div class="ep-row" data-oi="${i}">
+      <button class="ep-play-btn" data-action="play" aria-label="播放">${ICONS.play}</button>
       <div class="ep-info">
         <div class="ep-title">${escapeHtml(ep.title)}</div>
-        <div class="ep-sub"><span>🎙️ ${escapeHtml(ep.showName)}</span><span>✓ 可離線播放</span></div>
+        <div class="ep-sub"><span>${escapeHtml(ep.showName)}</span></div>
       </div>
       <div class="ep-actions">
-        <button class="mini-btn" data-action="tl">📑 曲目表</button>
-        <button class="mini-btn danger" data-action="del">🗑️ 刪除</button>
+        <button class="mini-btn" data-action="tl">曲目表</button>
+        <button class="mini-btn danger" data-action="del">刪除</button>
       </div>
     </div>
   `).join('');
 
-  listEl.querySelectorAll('.ep-card').forEach((card) => {
-    const ep = items[Number(card.dataset.oi)];
-    card.querySelector('[data-action="play"]').onclick = () => playTrack(ep);
-    card.querySelector('[data-action="tl"]').onclick = () => openTracklistFor(ep);
-    card.querySelector('[data-action="del"]').onclick = async () => {
+  listEl.querySelectorAll('.ep-row').forEach((row) => {
+    const ep = items[Number(row.dataset.oi)];
+    row.querySelector('[data-action="play"]').onclick = () => playTrack(ep);
+    row.querySelector('[data-action="tl"]').onclick = () => openTracklistFor(ep);
+    row.querySelector('[data-action="del"]').onclick = async () => {
       await removeOfflineEpisode(ep.audioUrl);
       renderOfflineList();
     };
@@ -660,7 +657,6 @@ function playTrack(track) {
   audioEl.src = track.audioUrl;
   audioEl.playbackRate = state.speeds[state.speedIndex];
 
-  // Resume saved position
   const saved = state.resumeMap[track.audioUrl];
   audioEl.onloadedmetadata = () => {
     if (saved && saved > 10 && saved < audioEl.duration - 20) {
@@ -669,13 +665,13 @@ function playTrack(track) {
   };
 
   audioEl.play().catch(() => {
-    showToast('無法播放此音訊（請檢查網路或嘗試外部平台開啟）');
+    showToast('無法播放此音訊');
   });
 
   document.getElementById('player-title').textContent = track.title;
   document.getElementById('player-show').textContent = track.showName;
   const artBox = document.getElementById('player-art');
-  artBox.innerHTML = track.artwork ? `<img src="${track.artwork}" alt="" />` : '🎧';
+  artBox.innerHTML = track.artwork ? `<img src="${track.artwork}" alt="" />` : '';
 
   updateMediaSession(track);
   if (!tlDrawer.classList.contains('hidden')) {
@@ -718,31 +714,31 @@ function renderTracklistContent(track) {
   const customInput = document.getElementById('tl-custom-input');
 
   if (!target) {
-    sub.textContent = '目前尚未選擇集數';
+    sub.textContent = '未選擇集數';
     linksEl.innerHTML = `
-      <a class="ext-link tl" href="https://www.1001tracklists.com/" target="_blank" rel="noopener">📑 1001Tracklists 首頁</a>
-      <a class="ext-link tl" href="https://www.mixesdb.com/w/Main_Page?show=charts" target="_blank" rel="noopener">📚 MixesDB 首頁</a>
+      <a class="ext-link tl" href="https://www.1001tracklists.com/" target="_blank" rel="noopener">1001TL</a>
+      <a class="ext-link tl" href="https://www.mixesdb.com/w/Main_Page?show=charts" target="_blank" rel="noopener">MixesDB</a>
     `;
-    parsedEl.textContent = '開始播放任一集數，或點擊集數旁的「📑 曲目表」即可在此對照。';
+    parsedEl.textContent = '無資料';
     customInput.value = '';
     return;
   }
 
   tlDrawer.dataset.activeKey = target.audioUrl || target.id;
-  sub.textContent = `${target.showName} — ${target.title}`;
+  sub.textContent = target.title;
 
   const q = target.tracklistQuery || `${target.showName} ${target.title}`;
   linksEl.innerHTML = `
-    <a class="ext-link tl" href="https://www.1001tracklists.com/search/result.php?main_search=${encodeURIComponent(q)}" target="_blank" rel="noopener">📑 在 1001Tracklists 查此集</a>
-    <a class="ext-link tl" href="https://www.mixesdb.com/w/index.php?search=${encodeURIComponent(q)}" target="_blank" rel="noopener">📚 在 MixesDB 查此集</a>
+    <a class="ext-link tl" href="https://www.1001tracklists.com/search/result.php?main_search=${encodeURIComponent(q)}" target="_blank" rel="noopener">1001TL</a>
+    <a class="ext-link tl" href="https://www.mixesdb.com/w/index.php?search=${encodeURIComponent(q)}" target="_blank" rel="noopener">MixesDB</a>
   `;
 
   const customText = state.customTracklists[tlDrawer.dataset.activeKey] || '';
   customInput.value = customText;
 
   const combined = customText
-    ? `【個人儲存曲目表】\n${customText}\n\n${target.description ? '【節目原始簡介】\n' + target.description : ''}`
-    : (target.description || '此集 RSS 簡介未附曲目表。你可以點上方按鈕前往 1001Tracklists / MixesDB 複製後貼到下方！');
+    ? `${customText}\n\n${target.description || ''}`.trim()
+    : (target.description || '無曲目表');
 
   parsedEl.innerHTML = linkifyTimestamps(escapeHtml(combined));
   parsedEl.querySelectorAll('.ts-chip').forEach((btn) => {
@@ -751,22 +747,20 @@ function renderTracklistContent(track) {
       if (state.currentTrack && state.currentTrack.audioUrl === target.audioUrl) {
         audioEl.currentTime = sec;
         if (audioEl.paused) audioEl.play();
-        showToast(`已跳轉至 ${btn.textContent}`);
       } else {
-        showToast('請先播放此集，即可點擊時間戳跳轉');
+        showToast('請先播放此集');
       }
     };
   });
 }
 
 function linkifyTimestamps(safeText) {
-  // Match HH:MM:SS or MM:SS (optionally wrapped in brackets)
   return safeText.replace(/\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?/g, (match, timeStr) => {
     const parts = timeStr.split(':').map(Number);
-    let sec = 0;
-    if (parts.length === 3) sec = parts[0] * 3600 + parts[1] * 60 + parts[2];
-    else sec = parts[0] * 60 + parts[1];
-    return `<button class="ts-chip" data-sec="${sec}" title="跳轉至 ${timeStr}">${timeStr}</button>`;
+    const sec = parts.length === 3
+      ? parts[0] * 3600 + parts[1] * 60 + parts[2]
+      : parts[0] * 60 + parts[1];
+    return `<button class="ts-chip" data-sec="${sec}">${timeStr}</button>`;
   });
 }
 
@@ -785,10 +779,10 @@ function exportOpml() {
   const opml = `<?xml version="1.0" encoding="UTF-8"?>
 <opml version="2.0">
   <head>
-    <title>MixSet Hub - Electronic Mix Podcasts</title>
+    <title>MixSet Hub</title>
   </head>
   <body>
-    <outline text="MixSet Hub Electronic Radio Shows">
+    <outline text="MixSet Hub">
 ${outlines}
     </outline>
   </body>
@@ -800,7 +794,7 @@ ${outlines}
   a.download = 'mixset-hub-podcasts.opml';
   a.click();
   URL.revokeObjectURL(a.href);
-  showToast(`已匯出 ${uniqueFeeds.size} 個 RSS 訂閱至 OPML 檔`);
+  showToast(`已匯出 ${uniqueFeeds.size} 個 RSS`);
 }
 
 // ===== EVENTS =====
@@ -824,13 +818,12 @@ function bindEvents() {
     renderMain();
   };
 
-  // Player controls
   const playBtn = document.getElementById('btn-play-pause');
   const seekBar = document.getElementById('seek-bar');
 
   playBtn.onclick = () => {
     if (!audioEl.src) {
-      showToast('請先從支援 RSS 的節目中選擇一集播放');
+      showToast('請先選擇集數');
       return;
     }
     if (audioEl.paused) audioEl.play();
@@ -844,8 +837,8 @@ function bindEvents() {
     if (audioEl.src) audioEl.currentTime = Math.min(audioEl.duration || 0, audioEl.currentTime + 30);
   };
 
-  audioEl.addEventListener('play', () => { playBtn.textContent = '⏸'; });
-  audioEl.addEventListener('pause', () => { playBtn.textContent = '▶'; });
+  audioEl.addEventListener('play', () => { playBtn.innerHTML = ICONS.pause; });
+  audioEl.addEventListener('pause', () => { playBtn.innerHTML = ICONS.play; });
 
   let lastSave = 0;
   audioEl.addEventListener('timeupdate', () => {
@@ -853,7 +846,11 @@ function bindEvents() {
     const dur = audioEl.duration || 0;
     document.getElementById('time-current').textContent = formatTime(cur);
     document.getElementById('time-duration').textContent = formatTime(dur);
-    if (dur > 0) seekBar.value = (cur / dur) * 100;
+    if (dur > 0) {
+      const pct = (cur / dur) * 100;
+      seekBar.value = pct;
+      seekBar.style.background = `linear-gradient(to right, var(--accent) ${pct}%, var(--border) ${pct}%)`;
+    }
 
     if (state.currentTrack && Date.now() - lastSave > 5000) {
       lastSave = Date.now();
@@ -863,12 +860,13 @@ function bindEvents() {
   });
 
   seekBar.addEventListener('input', () => {
+    const pct = Number(seekBar.value);
+    seekBar.style.background = `linear-gradient(to right, var(--accent) ${pct}%, var(--border) ${pct}%)`;
     if (audioEl.duration) {
-      audioEl.currentTime = (seekBar.value / 100) * audioEl.duration;
+      audioEl.currentTime = (pct / 100) * audioEl.duration;
     }
   });
 
-  // Speed toggle
   document.getElementById('btn-speed').onclick = (e) => {
     state.speedIndex = (state.speedIndex + 1) % state.speeds.length;
     const sp = state.speeds[state.speedIndex];
@@ -876,28 +874,25 @@ function bindEvents() {
     e.target.textContent = `${sp.toFixed(sp % 1 === 0 ? 1 : 2)}x`;
   };
 
-  // Sleep timer
   const sleepSteps = [0, 15, 30, 60];
   document.getElementById('btn-sleep').onclick = (e) => {
     const nextIdx = (sleepSteps.indexOf(state.sleepMinutes) + 1) % sleepSteps.length;
     state.sleepMinutes = sleepSteps[nextIdx];
     clearTimeout(state.sleepTimerId);
     if (state.sleepMinutes === 0) {
-      e.target.textContent = '💤 關';
-      showToast('睡眠定時器已關閉');
+      e.target.textContent = '定時';
+      showToast('已關閉定時');
     } else {
-      e.target.textContent = `💤 ${state.sleepMinutes}m`;
-      showToast(`將於 ${state.sleepMinutes} 分鐘後自動暫停`);
+      e.target.textContent = `${state.sleepMinutes}m`;
+      showToast(`${state.sleepMinutes} 分鐘後暫停`);
       state.sleepTimerId = setTimeout(() => {
         audioEl.pause();
         state.sleepMinutes = 0;
-        e.target.textContent = '💤 關';
-        showToast('睡眠定時時間到，已暫停播放');
+        e.target.textContent = '定時';
       }, state.sleepMinutes * 60 * 1000);
     }
   };
 
-  // Tracklist drawer
   document.getElementById('btn-open-tl').onclick = () => {
     if (tlDrawer.classList.contains('hidden')) openTracklistFor(state.currentTrack);
     else tlDrawer.classList.add('hidden');
@@ -906,11 +901,11 @@ function bindEvents() {
 
   document.getElementById('btn-save-tl').onclick = () => {
     const key = tlDrawer.dataset.activeKey;
-    if (!key) return showToast('請先選擇一集節目');
+    if (!key) return showToast('未選擇集數');
     state.customTracklists[key] = document.getElementById('tl-custom-input').value.trim();
     localStorage.setItem(LS_CUSTOM_TL, JSON.stringify(state.customTracklists));
     renderTracklistContent(state.currentTrack);
-    showToast('曲目表已儲存並啟用時間戳跳轉');
+    showToast('已儲存');
   };
 
   document.getElementById('btn-clear-tl').onclick = () => {
@@ -922,17 +917,15 @@ function bindEvents() {
     renderTracklistContent(state.currentTrack);
   };
 
-  // Offline clear all
   document.getElementById('btn-clear-offline').onclick = async () => {
     if ('caches' in window) await caches.delete(AUDIO_CACHE);
     state.offlineMeta = {};
     localStorage.setItem(LS_OFFLINE_META, '{}');
     updateCounts();
     renderOfflineList();
-    showToast('已清空所有離線音訊快取');
+    showToast('已清空');
   };
 
-  // OPML & Settings
   document.getElementById('btn-export-opml').onclick = exportOpml;
   document.getElementById('btn-modal-opml').onclick = exportOpml;
 
@@ -946,12 +939,12 @@ function bindEvents() {
   document.getElementById('btn-save-proxy').onclick = () => {
     const val = document.getElementById('cors-proxy-input').value.trim();
     localStorage.setItem(LS_PROXY, val);
-    showToast(val ? '已儲存自訂 CORS Proxy' : '已恢復預設多重備援模式');
+    showToast('已儲存');
   };
 
   document.getElementById('btn-clear-rss-cache').onclick = () => {
     localStorage.removeItem(LS_RSS_CACHE);
-    showToast('已清除 RSS 集數快取，重新進入節目即可抓取最新集數');
+    showToast('已清除快取');
   };
 }
 
