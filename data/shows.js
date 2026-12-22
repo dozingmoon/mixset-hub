@@ -2,7 +2,7 @@
 // Verified RSS feeds & artwork fetched via Apple Podcasts / iTunes Lookup API
 
 export const GENRES = [
-  { id: 'all', label: '全部節目 (26)', color: '#38bdf8' },
+  { id: 'all', label: '全部節目 (27)', color: '#38bdf8' },
   { id: 'melodic', label: 'Melodic & Progressive', color: '#38bdf8' },
   { id: 'trance', label: 'Trance & Uplifting', color: '#a855f7' },
   { id: 'dark', label: 'Dark / Techno / mau5trap', color: '#f43f5e' },
@@ -116,6 +116,27 @@ export const SHOWS = [
       url: 'https://open.spotify.com/embed/playlist/7yDJ2oF8qurtSD6Y1sXLvz?utm_source=generator'
     },
     tracklistQuery: 'Cosmic Gate Wake Your Mind Radio'
+  },
+  {
+    id: 'dialekt-radio',
+    name: 'Dialekt Radio',
+    host: 'Sultan + Shepard',
+    genre: 'melodic',
+    frequency: '每週',
+    duration: '1 小時',
+    mode: 'rss',
+    description: '加拿大雙人組 Sultan + Shepard 主持的 Deep / Melodic / Progressive House 週更電台。',
+    rss: 'https://feeds.simplecast.com/3dnPjov_',
+    artwork: 'https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/93/94/f4/9394f403-18b6-df8e-d2d0-5fef2cfe05a4/mza_1242382149303934106.jpg/600x600bb.jpg',
+    links: {
+      spotify: 'https://open.spotify.com/search/Dialekt%20Radio%20Sultan%20Shepard',
+      soundcloud: 'https://soundcloud.com/sultanshepard',
+      youtube: 'https://www.youtube.com/results?search_query=Sultan+Shepard+Dialekt+Radio',
+      mixcloud: 'https://www.mixcloud.com/discover/dialekt-radio/',
+      applePodcasts: 'https://podcasts.apple.com/podcast/sultan-shepard-present-dialekt-radio/id1494045070',
+      website: 'https://sultanshepard.com/'
+    },
+    tracklistQuery: 'Sultan Shepard Dialekt Radio'
   },
 
   // ===== TRANCE & UPLIFTING =====

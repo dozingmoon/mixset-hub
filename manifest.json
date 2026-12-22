@@ -1,7 +1,7 @@
 {
   "name": "MixSet Hub",
   "short_name": "MixSet Hub",
-  "description": "26 個 Trance / Progressive / Techno / House 電台與合輯播放器",
+  "description": "27 個 Trance / Progressive / Techno / House 電台與合輯播放器",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
