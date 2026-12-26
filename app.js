@@ -36,6 +36,9 @@ const state = {
   resumeMap: JSON.parse(localStorage.getItem(LS_RESUME) || '{}'),
   customTracklists: JSON.parse(localStorage.getItem(LS_CUSTOM_TL) || '{}'),
   currentTrack: null,
+  latestItems: [],
+  latestLoaded: false,
+  latestCollapsed: false,
   speedIndex: 0,
   speeds: [1.0, 1.25, 1.5, 0.8],
   sleepTimerId: null,
@@ -52,6 +55,9 @@ const viewTitle = document.getElementById('view-title');
 const viewCount = document.getElementById('view-count');
 const searchInput = document.getElementById('search-input');
 const tlDrawer = document.getElementById('tracklist-drawer');
+const latestSection = document.getElementById('latest-section');
+const latestList = document.getElementById('latest-list');
+const latestStatus = document.getElementById('latest-status');
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -66,6 +72,7 @@ function init() {
   updateNetworkStatus();
   renderMain();
   document.getElementById('cors-proxy-input').value = localStorage.getItem(LS_PROXY) || '';
+  loadLatestEpisodes(false);
 }
 
 function showToast(msg) {
@@ -167,6 +174,13 @@ function artHtml(show, cls = 'show-art') {
 }
 
 function renderMain() {
+  const showLatest =
+    !state.selectedShowId &&
+    !state.search.trim() &&
+    state.genre === 'all' &&
+    (state.view === 'all' || state.view === 'rss');
+  latestSection.classList.toggle('hidden', !showLatest);
+
   if (state.selectedShowId) {
     showsListWrap.classList.add('hidden');
     offlineView.classList.add('hidden');
@@ -354,6 +368,132 @@ function renderShowDetail(showId) {
   } else {
     epContainer.innerHTML = `<div class="muted" style="padding:8px 0;">無公開 RSS，請由上方平台開啟。</div>`;
   }
+}
+
+// ===== LATEST EPISODES FEED =====
+async function loadLatestEpisodes(forceRefresh = false) {
+  const rssShows = SHOWS.filter((s) => !!s.rss && s.id !== 'tatw');
+  latestStatus.textContent = forceRefresh ? '更新中...' : '同步中...';
+  if (!state.latestItems.length) {
+    latestList.innerHTML = `<div class="muted" style="padding:12px 4px;">讀取最新集數中...</div>`;
+  }
+
+  const collected = [];
+  let done = 0;
+  const CONCURRENCY = 4;
+  let cursor = 0;
+
+  async function worker() {
+    while (cursor < rssShows.length) {
+      const show = rssShows[cursor++];
+      try {
+        const items = await fetchRssEpisodes(show, forceRefresh);
+        if (items && items.length > 0) {
+          const ep = items[0];
+          const ts = new Date(ep.date).getTime();
+          if (!isNaN(ts)) {
+            collected.push({
+              showId: show.id,
+              showName: show.name,
+              artwork: show.artwork,
+              tracklistQuery: `${show.tracklistQuery} ${ep.title}`,
+              id: ep.id,
+              title: ep.title,
+              date: ep.date,
+              ts,
+              duration: ep.duration,
+              audioUrl: ep.audioUrl,
+              description: ep.description
+            });
+          }
+        }
+      } catch {
+        // skip unreachable feeds silently
+      }
+      done += 1;
+      latestStatus.textContent = `${done}/${rssShows.length}`;
+      if (collected.length > 0) {
+        state.latestItems = collected.slice().sort((a, b) => b.ts - a.ts);
+        renderLatestList();
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, rssShows.length) }, worker));
+  state.latestLoaded = true;
+  state.latestItems = collected.sort((a, b) => b.ts - a.ts);
+  latestStatus.textContent = state.latestItems.length ? `${state.latestItems.length} 檔` : '暫無資料';
+  renderLatestList();
+}
+
+function renderLatestList() {
+  if (state.latestCollapsed) {
+    latestList.classList.add('hidden');
+    return;
+  }
+  latestList.classList.remove('hidden');
+
+  const top = state.latestItems.slice(0, 8);
+  if (!top.length) {
+    latestList.innerHTML = state.latestLoaded
+      ? `<div class="muted" style="padding:12px 4px;">無法取得 RSS，請點「更新」或於設定加入 CORS Proxy。</div>`
+      : `<div class="muted" style="padding:12px 4px;">讀取最新集數中...</div>`;
+    return;
+  }
+
+  latestList.innerHTML = top.map((ep, i) => {
+    const isPlaying = state.currentTrack && state.currentTrack.audioUrl === ep.audioUrl;
+    const { weekday, shortDate, rel, isToday } = formatWeekdayInfo(ep.date);
+    return `
+      <div class="latest-row ${isPlaying ? 'playing' : ''}" data-li="${i}">
+        <button class="latest-play-btn" data-action="play" aria-label="播放">
+          ${isPlaying && !audioEl.paused ? ICONS.pause : ICONS.play}
+        </button>
+        <div class="latest-date">
+          <span class="day-badge ${isToday ? 'today' : ''}">${weekday}</span>
+          <span class="latest-date-text">${shortDate}</span>
+        </div>
+        <div class="latest-info" data-action="open-show">
+          <div class="latest-title">${escapeHtml(ep.title)}</div>
+          <div class="latest-show">${escapeHtml(ep.showName)}${rel ? ` · ${rel}` : ''}</div>
+        </div>
+        <div class="latest-actions">
+          <button class="mini-btn" data-action="tl">曲目表</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  latestList.querySelectorAll('.latest-row').forEach((row) => {
+    const ep = top[Number(row.dataset.li)];
+    row.querySelector('[data-action="play"]').onclick = () => {
+      playTrack(ep);
+      renderLatestList();
+    };
+    row.querySelector('[data-action="open-show"]').onclick = () => {
+      state.selectedShowId = ep.showId;
+      renderMain();
+      document.getElementById('content-area').scrollTop = 0;
+    };
+    row.querySelector('[data-action="tl"]').onclick = () => openTracklistFor(ep);
+  });
+}
+
+function formatWeekdayInfo(str) {
+  const days = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+  const d = new Date(str);
+  if (isNaN(d.getTime())) return { weekday: '—', shortDate: '', rel: '', isToday: false };
+  const weekday = days[d.getDay()];
+  const shortDate = `${d.getMonth() + 1}/${d.getDate()}`;
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startThat = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((startToday - startThat) / 86400000);
+  let rel = '';
+  if (diffDays === 0) rel = '今天';
+  else if (diffDays === 1) rel = '昨天';
+  else if (diffDays > 1 && diffDays < 30) rel = `${diffDays} 天前`;
+  return { weekday, shortDate, rel, isToday: diffDays === 0 };
 }
 
 // ===== SMART MULTI-STRATEGY RSS FETCHER =====
@@ -948,6 +1088,13 @@ function bindEvents() {
   document.getElementById('btn-clear-rss-cache').onclick = () => {
     localStorage.removeItem(LS_RSS_CACHE);
     showToast('已清除快取');
+  };
+
+  document.getElementById('btn-refresh-latest').onclick = () => loadLatestEpisodes(true);
+  document.getElementById('btn-toggle-latest').onclick = (e) => {
+    state.latestCollapsed = !state.latestCollapsed;
+    e.target.textContent = state.latestCollapsed ? '展開' : '收合';
+    renderLatestList();
   };
 }
 
