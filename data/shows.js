@@ -2,7 +2,7 @@
 // Verified RSS feeds & artwork fetched via Apple Podcasts / iTunes Lookup API
 
 export const GENRES = [
-  { id: 'all', label: '全部節目 (27)', color: '#38bdf8' },
+  { id: 'all', label: '全部節目 (29)', color: '#38bdf8' },
   { id: 'melodic', label: 'Melodic & Progressive', color: '#38bdf8' },
   { id: 'trance', label: 'Trance & Uplifting', color: '#a855f7' },
   { id: 'dark', label: 'Dark / Techno / mau5trap', color: '#f43f5e' },
@@ -504,6 +504,27 @@ export const SHOWS = [
     tracklistQuery: 'Lee Foss Repopulate Mars'
   },
   {
+    id: 'punx-up-the-volume',
+    name: 'PUNX Up The Volume',
+    host: 'MOGUAI',
+    genre: 'house',
+    frequency: '每週',
+    duration: '1 小時',
+    mode: 'external',
+    description: '德國 DJ / 製作人 MOGUAI 主持的週更混音電台，涵蓋地下 House、Tech House、Techno 與 Progressive。',
+    rss: null,
+    artwork: '',
+    badge: 'PX',
+    links: {
+      spotify: 'https://open.spotify.com/search/MOGUAI%20PUNX%20Up%20The%20Volume',
+      soundcloud: 'https://soundcloud.com/search/sets?q=MOGUAI%20PUNX%20Up%20The%20Volume',
+      youtube: 'https://www.youtube.com/results?search_query=MOGUAI+PUNX+Up+The+Volume',
+      mixcloud: 'https://www.mixcloud.com/discover/punx-up-the-volume/',
+      website: 'https://www.moguai.de/'
+    },
+    tracklistQuery: 'MOGUAI PUNX Up The Volume'
+  },
+  {
     id: 'nothing-but-tech-house',
     name: 'Nothing But... Peak Time Tech House',
     host: 'Nothing But Records (Vol. 24+)',
@@ -574,5 +595,26 @@ export const SHOWS = [
       url: 'https://www.youtube.com/embed/videoseries?list=PLPOazq5DUrhiRc-KUzRtH1b2vjxSXnQeT'
     },
     tracklistQuery: 'Above Beyond Trance Around The World'
+  },
+  {
+    id: '1live-dj-session',
+    name: '1LIVE DJ Session',
+    host: 'WDR 1LIVE / MOGUAI & Guests',
+    genre: 'archive',
+    frequency: '每週',
+    duration: '2 小時',
+    mode: 'external',
+    description: '德國公共廣播 WDR 1LIVE 週末電子音樂時段，由駐場 DJ MOGUAI 與客座 DJ 演出，無官方公開 RSS。',
+    rss: null,
+    artwork: '',
+    badge: '1L',
+    links: {
+      spotify: 'https://open.spotify.com/search/1LIVE%20DJ%20Session',
+      soundcloud: 'https://soundcloud.com/search?q=1LIVE%20DJ%20Session%20MOGUAI',
+      youtube: 'https://www.youtube.com/results?search_query=1LIVE+DJ+Session+MOGUAI',
+      mixcloud: 'https://www.mixcloud.com/discover/1live-dj-session/',
+      website: 'https://www.wdr.de'
+    },
+    tracklistQuery: '1LIVE DJ Session'
   }
 ];
